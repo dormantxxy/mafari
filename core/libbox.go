@@ -27,10 +27,7 @@ import (
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/direct"
 	"github.com/sagernet/sing-box/protocol/mixed"
-	"github.com/sagernet/sing-box/protocol/shadowsocks"
-	"github.com/sagernet/sing-box/protocol/trojan"
 	"github.com/sagernet/sing-box/protocol/vless"
-	"github.com/sagernet/sing-box/protocol/vmess"
 )
 
 const coreVersion = "1.14.9-slim"
@@ -66,10 +63,7 @@ func slimContext(ctx context.Context) context.Context {
 
 	out := outbound.NewRegistry()
 	direct.RegisterOutbound(out)
-	shadowsocks.RegisterOutbound(out)
-	vmess.RegisterOutbound(out)
 	vless.RegisterOutbound(out)
-	trojan.RegisterOutbound(out)
 
 	dnsReg := dns.NewTransportRegistry()
 	dnsLocal.RegisterTransport(dnsReg)

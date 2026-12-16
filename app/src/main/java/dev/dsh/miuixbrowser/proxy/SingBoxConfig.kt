@@ -103,6 +103,11 @@ object SingBoxConfig {
         val outbounds = JSONArray()
         if (useNode) {
             val raw = JSONObject(node!!.raw.toString())
+            // 裁剪版内核不包含 uTLS：去掉指纹伪装（与 reality），节点退回普通 TLS
+            raw.optJSONObject("tls")?.let { tls ->
+                tls.remove("utls")
+                tls.remove("reality")
+            }
             raw.put("tag", PROXY_TAG)
             outbounds.put(raw)
         }

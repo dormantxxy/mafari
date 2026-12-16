@@ -21,8 +21,12 @@ object SubscriptionParser {
     data class Parsed(val nodes: List<ProxyNode>, val ignored: Int, val format: String)
 
     private val PROTOCOLS = setOf(
-        "shadowsocks", "vmess", "vless", "trojan",
+        "vless",
     )
+
+    /** 裁剪版内核不包含 uTLS，带 reality 的节点启动会失败，解析时直接跳过。 */
+    private fun isReality(o: JSONObject): Boolean =
+        o.optJSONObject("tls")?.optJSONObject("reality")?.optBoolean("enabled", false) == true
 
     private val NOISE = Regex(
         "剩余流量|距离下次重置|套餐到期|到期时间|过期时间|官网|订阅地址|客服|流量重置|重置时间" +
@@ -59,6 +63,7 @@ object SubscriptionParser {
             val type = o.optString("type").lowercase()
             val tag = o.optString("tag").ifBlank { "node-$i" }
             if (type !in PROTOCOLS) { ignored++; continue }
+            if (isReality(o)) { ignored++; continue }
             if (NOISE.containsMatchIn(tag) || o.optString("server").isBlank()) { ignored++; continue }
             nodes += ProxyNode(
                 id = UUID.randomUUID().toString(),
@@ -104,7 +109,8 @@ object SubscriptionParser {
         val server = src.optString("server").ifBlank { return null }
         val port = src.optInt("port", 0).takeIf { it in 1..65535 } ?: return null
         val type = src.optString("type").lowercase().ifBlank { return null }
-        if (type !in setOf("ss", "shadowsocks", "vmess", "vless", "trojan")) return null
+        if (type !in setOf("vless")) return null
+        if (src.optJSONObject("reality-opts") != null) return null
         val tls = src.optBoolean("tls", false)
         val sni = src.optString("servername").ifBlank { src.optString("sni") }
         val insecure = src.optBoolean("skip-cert-verify", false)
@@ -281,10 +287,7 @@ object SubscriptionParser {
     private fun parseLink(link: String): JSONObject? {
         val uri = Uri.parse(link)
         return when (uri.scheme?.lowercase()) {
-            "vmess" -> vmessOutbound(link)
             "vless" -> vlessOutbound(uri)
-            "ss" -> ssOutbound(uri)
-            "trojan" -> trojanOutbound(uri)
             else -> null
         }
     }
@@ -345,6 +348,7 @@ object SubscriptionParser {
         val port = uri.port.takeIf { it > 0 } ?: 443
         val name = decodeFragment(uri) ?: "$host:$port"
         val security = uri.getQueryParameter("security") ?: "none"
+        if (security == "reality") return null
         val sni = uri.getQueryParameter("sni") ?: uri.getQueryParameter("peer")
         val out = JSONObject()
         out.put("type", "vless")

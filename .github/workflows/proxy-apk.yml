@@ -32,9 +32,9 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;36.0.0" "build-tools;37.0.0" "ndk;27.2.12479018"
 
       - name: Build libbox.aar (gomobile)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/27.2.12479018"
+          echo "NDK=$ANDROID_NDK_HOME"
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init

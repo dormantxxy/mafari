@@ -12,7 +12,8 @@ import java.lang.reflect.InvocationTargetException
 object CoreBridge {
 
     private const val TAG = "ProxyCore"
-    private const val CLASS_NAME = "dev.dsh.miuixbrowser.core.Libbox"
+    // gomobile 默认用 Go 包名作 Java 包名：Go 包 libbox → 类 libbox.Libbox
+    private const val CLASS_NAME = "libbox.Libbox"
 
     private val clazz: Class<*>? by lazy {
         runCatching { Class.forName(CLASS_NAME) }

@@ -44,9 +44,15 @@ jobs:
           gomobile bind \
             -target=android/arm64,android/arm \
             -androidapi 31 \
+            -tags with_utls \
             -ldflags "-s -w" \
             -o ../app/libs/libbox.aar \
             .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libbox-aar
+          path: app/libs/libbox.aar
 
       - uses: actions/setup-java@v4
         with:

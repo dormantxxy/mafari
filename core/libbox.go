@@ -26,6 +26,7 @@ import (
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/direct"
+	"github.com/sagernet/sing-box/protocol/hysteria2"
 	"github.com/sagernet/sing-box/protocol/mixed"
 	"github.com/sagernet/sing-box/protocol/vless"
 )
@@ -64,6 +65,7 @@ func slimContext(ctx context.Context) context.Context {
 	out := outbound.NewRegistry()
 	direct.RegisterOutbound(out)
 	vless.RegisterOutbound(out)
+	hysteria2.RegisterOutbound(out)
 
 	dnsReg := dns.NewTransportRegistry()
 	dnsLocal.RegisterTransport(dnsReg)

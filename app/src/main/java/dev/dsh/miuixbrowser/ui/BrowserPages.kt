@@ -56,6 +56,7 @@ internal fun BrowserNav.SubPage(route: AppRoute) {
                 onOpenCookies = { pushPage(AppRoute.CookiePage) },
                 onOpenPasswords = { pushPage(AppRoute.PasswordPage) },
                 onOpenPrivacyEnhance = { pushPage(AppRoute.PrivacyEnhancePage) },
+                onOpenProxyCore = { pushPage(AppRoute.ProxyCorePage) },
                 onOpenBookmarks = { pushPage(AppRoute.Library(0)) },
                 onOpenBackup = { pushPage(AppRoute.BackupPage) },
                 onOpenAbout = { pushPage(AppRoute.About) },
@@ -67,6 +68,12 @@ internal fun BrowserNav.SubPage(route: AppRoute) {
                     state.tabs.forEach { t -> t.applyWebExtensions() }
                 },
                 blurEnabled = settings.blurEnabled,
+            )
+        }
+        AppRoute.ProxyCorePage -> {
+            ProxyCoreScreen(
+                settings = settings,
+                onBack = { popPage() },
             )
         }
         AppRoute.About -> {

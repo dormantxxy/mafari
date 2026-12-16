@@ -1,0 +1,75 @@
+name: proxy-apk
+
+# 为 mafari（android12 分支）构建带内置代理内核的 APK。
+# 只在手动触发或推送到 android12-proxy 分支时运行。
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - android12-proxy
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync miuix upstream
+        run: bash tools/miuix-sync.sh
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: core/go.sum
+
+      - name: Android SDK / NDK
+        run: |
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          echo "sdkmanager=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;36.0.0" "build-tools;37.0.0" "ndk;27.2.12479018"
+
+      - name: Build libbox.aar (gomobile)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile init
+          mkdir -p app/libs
+          cd core
+          go get -tool golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
+          gomobile bind \
+            -target=android/arm64,android/arm \
+            -androidapi 31 \
+            -tags "with_quic,with_utls,with_clash_api" \
+            -o ../app/libs/libbox.aar \
+            .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.0"
+
+      - name: Assemble lite arm64/arm32 (debug + release)
+        run: |
+          gradle :app:assembleLiteArm64Debug :app:assembleLiteArm32Debug \
+                 :app:assembleLiteArm64Release :app:assembleLiteArm32Release \
+                 --no-daemon --stacktrace
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          find app/build/outputs/apk -name "*.apk" -exec cp {} out/ \;
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mafari-proxy-apk
+          path: out/*.apk

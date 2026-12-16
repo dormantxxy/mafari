@@ -19,6 +19,8 @@ class MafariApp : Application() {
         container = AppContainer(this)
         if (Application.getProcessName() == packageName) {
             StartupCoordinator.onProcessCreate(this)
+            // 代理节点库（JSON，仅主进程使用；幂等）
+            dev.dsh.miuixbrowser.proxy.NodeStore.init(this)
         }
     }
 }

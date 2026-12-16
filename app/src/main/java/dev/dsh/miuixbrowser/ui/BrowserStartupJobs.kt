@@ -53,6 +53,22 @@ internal fun BrowserStartupJobs(
     }
     // 按设置的间隔把加密备份自动推送到已配置的云同步目标（需已设默认口令）
     LaunchedEffect(Unit) { runCatching { BackupAuto.runIfDue(context) } }
+
+    // 内置代理内核：上次开启过「启用内置代理」就随浏览器启动自动连上（只代理本应用）
+    LaunchedEffect(Unit) {
+        val lib = dev.dsh.miuixbrowser.proxy.NodeStore.library
+        if (lib.coreEnabled && lib.autoStart) {
+            val node = lib.selectedNode()
+            if (node != null && !dev.dsh.miuixbrowser.proxy.CoreController.state.running) {
+                dev.dsh.miuixbrowser.proxy.CoreController.start(
+                    context = context,
+                    node = node,
+                    mode = lib.mode,
+                    webView = !settings.geckoMode || dev.dsh.miuixbrowser.engine.EngineSupport.webViewTouched,
+                )
+            }
+        }
+    }
 }
 
 /** 启动自动检查更新 + 更新包下载完成后重新弹出更新弹窗（从 BrowserScreen 拆出） */

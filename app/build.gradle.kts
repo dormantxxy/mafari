@@ -249,6 +249,12 @@ androidComponents {
 
 
 dependencies {
+    // 内置代理内核（sing-box）：CI 用 gomobile 现场构建到 app/libs/libbox.aar；
+    // 文件不存在时（本地 IDE 未构建）自动跳过，运行时 CoreBridge 会走直连降级。
+    run {
+        val libbox = file("libs/libbox.aar")
+        if (libbox.exists()) implementation(files(libbox))
+    }
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:$miuixVersion")

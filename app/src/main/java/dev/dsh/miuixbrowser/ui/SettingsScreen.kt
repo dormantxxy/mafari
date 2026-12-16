@@ -7,6 +7,7 @@ import top.yukonga.miuix.kmp.layout.LocalBottomSheetInsets
 import dev.dsh.miuixbrowser.i18n.tr
 
 import dev.dsh.miuixbrowser.net.WebViewProxy
+import dev.dsh.miuixbrowser.proxy.NodeStore
 import dev.dsh.miuixbrowser.browser.HOME_QUICK_ROWS_MAX
 import dev.dsh.miuixbrowser.data.BLUR_FROST
 import dev.dsh.miuixbrowser.data.BLUR_LIQUID
@@ -140,6 +141,7 @@ fun SettingsScreen(
     onOpenAdBlock: () -> Unit,
     onOpenMediaSniff: () -> Unit = {},
     onOpenPrivacyEnhance: () -> Unit,
+    onOpenProxyCore: () -> Unit = {},
     onOpenCookies: () -> Unit = {},
     onOpenPasswords: () -> Unit = {},
     onOpenBookmarks: () -> Unit,
@@ -568,6 +570,15 @@ fun SettingsScreen(
                             tr("关闭 · 支持 HTTP / SOCKS5")
                         },
                         onClick = { showProxyDialog = true },
+                    )
+                    SettingsRow(
+                        title = tr("内置代理内核（sing-box）"),
+                        summary = if (NodeStore.library.coreEnabled) {
+                            tr("已启用 · {0} 个节点 · 分流模式 {1}", NodeStore.library.nodeCount(), NodeStore.library.mode)
+                        } else {
+                            tr("未启用 · 订阅节点 · 国内直连 / 国外走节点")
+                        },
+                        onClick = onOpenProxyCore,
                     )
                     EngineRow(visible = settings.geckoMode) {
                         SettingsRow(

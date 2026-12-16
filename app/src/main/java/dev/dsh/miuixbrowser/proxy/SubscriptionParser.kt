@@ -21,8 +21,7 @@ object SubscriptionParser {
     data class Parsed(val nodes: List<ProxyNode>, val ignored: Int, val format: String)
 
     private val PROTOCOLS = setOf(
-        "shadowsocks", "vmess", "vless", "trojan", "hysteria", "hysteria2", "tuic",
-        "anytls", "shadowtls", "snell", "wireguard", "ssh", "socks", "http", "juicity",
+        "shadowsocks", "vmess", "vless", "trojan",
     )
 
     private val NOISE = Regex(
@@ -105,6 +104,7 @@ object SubscriptionParser {
         val server = src.optString("server").ifBlank { return null }
         val port = src.optInt("port", 0).takeIf { it in 1..65535 } ?: return null
         val type = src.optString("type").lowercase().ifBlank { return null }
+        if (type !in setOf("ss", "shadowsocks", "vmess", "vless", "trojan")) return null
         val tls = src.optBoolean("tls", false)
         val sni = src.optString("servername").ifBlank { src.optString("sni") }
         val insecure = src.optBoolean("skip-cert-verify", false)
@@ -285,9 +285,6 @@ object SubscriptionParser {
             "vless" -> vlessOutbound(uri)
             "ss" -> ssOutbound(uri)
             "trojan" -> trojanOutbound(uri)
-            "hysteria2", "hy2" -> hysteria2Outbound(uri)
-            "tuic" -> tuicOutbound(uri)
-            "anytls" -> anytlsOutbound(uri)
             else -> null
         }
     }

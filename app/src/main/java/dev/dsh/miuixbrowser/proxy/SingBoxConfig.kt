@@ -70,7 +70,7 @@ object SingBoxConfig {
                 put("type", "udp"); put("tag", DNS_CN); put("server", "223.5.5.5")
             })
             servers.put(JSONObject().apply {
-                put("type", "https"); put("tag", DNS_REMOTE); put("server", "1.1.1.1"); put("path", "/dns-query")
+                put("type", "udp"); put("tag", DNS_REMOTE); put("server", "8.8.8.8")
                 if (useNode) put("detour", PROXY_TAG)
             })
             servers.put(JSONObject().apply { put("type", "local"); put("tag", DNS_LOCAL) })

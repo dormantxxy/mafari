@@ -44,7 +44,8 @@ jobs:
           gomobile bind \
             -target=android/arm64,android/arm \
             -androidapi 31 \
-            -tags "with_quic,with_utls,with_clash_api" \
+            -tags "with_utls" \
+            -ldflags "-s -w" \
             -o ../app/libs/libbox.aar \
             .
 

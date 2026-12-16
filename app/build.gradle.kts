@@ -207,10 +207,13 @@ android {
     buildTypes {
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // lite 变体不内嵌 GeckoView：R8 会把 BrowserTab.getContentView() 的返回类型
+            // 优化成 GeckoView，运行时 verifier 找不到该类直接闪退（VerifyError）。
+            // 首版关闭混淆/资源收缩，保证 lite / gecko 两个变体都能装能用。
+            isMinifyEnabled = false
+            isShrinkResources = false
             optimization {
-                enable = true
+                enable = false
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

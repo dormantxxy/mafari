@@ -1,13 +1,10 @@
-// Package libbox 是 COUI Browser 的代理核心外壳。
+// Package libbox：mafari 内置代理内核外壳（裁剪版）。
 //
-// 设计约束（与订阅节点无关的硬约束）：
-//   - 只允许 loopback 上的 mixed / http / socks 入站，禁止 tun / redirect / tproxy，
-//     即内核永远不能变成系统级 VPN，也不会触碰系统路由表。
-//   - 浏览器进程内的 WebView 与 OkHttp 通过 HTTP 代理指向该 loopback 端口，
-//     所以只有本 App 的流量进入代理链路。
+// 与全量 sing-box 的区别：这里只注册浏览器实际需要的协议与 DNS transport，
+// 让 Go linker 把 tun / wireguard / quic / clash-api / 各种 endpoint 全部剔掉，
+// 最终 libgojni.so 从 ~56MB 降到 10MB 量级。
 //
-// 协议实现来自 github.com/sagernet/sing-box（我们自己裁剪注册表并自己构建 AAR），
-// Android 侧的全部逻辑（订阅解析、节点管理、选择、启动、健康检查）由本项目自研。
+// 安全约束：只允许 loopback 上的 mixed/http/socks 入站，禁止 tun/redirect/tproxy。
 package libbox
 
 import (
@@ -18,13 +15,25 @@ import (
 	"sync"
 
 	box "github.com/sagernet/sing-box"
-	"github.com/sagernet/sing-box/include"
+	"github.com/sagernet/sing-box/adapter/certificate"
+	"github.com/sagernet/sing-box/adapter/endpoint"
+	"github.com/sagernet/sing-box/adapter/inbound"
+	"github.com/sagernet/sing-box/adapter/outbound"
+	"github.com/sagernet/sing-box/adapter/service"
+	"github.com/sagernet/sing-box/dns"
+	"github.com/sagernet/sing-box/dns/transport"
+	dnsLocal "github.com/sagernet/sing-box/dns/transport/local"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing-box/protocol/direct"
+	"github.com/sagernet/sing-box/protocol/mixed"
+	"github.com/sagernet/sing-box/protocol/shadowsocks"
+	"github.com/sagernet/sing-box/protocol/trojan"
+	"github.com/sagernet/sing-box/protocol/vless"
+	"github.com/sagernet/sing-box/protocol/vmess"
 )
 
-// coreVersion 与 core/go.mod 中锁定的上游版本一致，便于日志与崩溃追踪。
-const coreVersion = "1.14.9"
+const coreVersion = "1.14.9-slim"
 
 var (
 	startMu  sync.Mutex
@@ -50,10 +59,36 @@ func pushLog(message string) {
 	}
 }
 
-// Version 返回内核版本号。
+// slimContext 只注册浏览器链路需要的组件，是 so 体积裁剪的关键。
+func slimContext(ctx context.Context) context.Context {
+	in := inbound.NewRegistry()
+	mixed.RegisterInbound(in)
+
+	out := outbound.NewRegistry()
+	direct.RegisterOutbound(out)
+	shadowsocks.RegisterOutbound(out)
+	vmess.RegisterOutbound(out)
+	vless.RegisterOutbound(out)
+	trojan.RegisterOutbound(out)
+
+	dnsReg := dns.NewTransportRegistry()
+	dnsLocal.RegisterTransport(dnsReg)
+	transport.RegisterUDP(dnsReg)
+	transport.RegisterTCP(dnsReg)
+
+	return box.Context(
+		ctx,
+		in,
+		out,
+		endpoint.NewRegistry(),
+		dnsReg,
+		service.NewRegistry(),
+		certificate.NewRegistry(),
+	)
+}
+
 func Version() string { return coreVersion }
 
-// PollLogs 取走并清空日志缓冲（Kotlin 侧定时轮询，避免回调跨 gomobile 边界）。
 func PollLogs() string {
 	logMu.Lock()
 	defer logMu.Unlock()
@@ -65,7 +100,6 @@ func PollLogs() string {
 	return out
 }
 
-// validateConfig 在启动前拦截任何非浏览器模式的配置。
 func validateConfig(content string) error {
 	var probe struct {
 		Inbounds []struct {
@@ -85,22 +119,14 @@ func validateConfig(content string) error {
 		default:
 			return errors.New("inbound type not allowed in browser-only mode: " + in.Type)
 		}
-		if !isLoopback(in.Listen) {
+		if in.Listen != "127.0.0.1" && in.Listen != "::1" && in.Listen != "localhost" {
 			return errors.New("inbound must listen on loopback, got: " + in.Listen)
 		}
 	}
 	return nil
 }
 
-func isLoopback(listen string) bool {
-	switch listen {
-	case "127.0.0.1", "::1", "localhost":
-		return true
-	}
-	return false
-}
-
-// Start 以阻塞方式启动内核；返回 nil 表示 mixed 入站已就绪。
+// Start 启动内核（启动前校验入站，结构上不可能变成系统 VPN）。
 func Start(configContent string) error {
 	startMu.Lock()
 	defer startMu.Unlock()
@@ -110,13 +136,13 @@ func Start(configContent string) error {
 	if err := validateConfig(configContent); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	ctx = include.Context(ctx)
+	base := context.Background()
+	ctx := slimContext(base)
 	var opts option.Options
 	if err := opts.UnmarshalJSONContext(ctx, []byte(configContent)); err != nil {
-		cancel()
 		return err
 	}
+	ctx, cancel := context.WithCancel(ctx)
 	inst, err := box.New(box.Options{
 		Options:           opts,
 		Context:           ctx,
@@ -133,11 +159,10 @@ func Start(configContent string) error {
 	}
 	instance = inst
 	cancelFn = cancel
-	pushLog("core started: sing-box " + coreVersion)
+	pushLog("slim core started: " + coreVersion)
 	return nil
 }
 
-// Stop 关闭内核并释放资源，可重复调用。
 func Stop() {
 	startMu.Lock()
 	defer startMu.Unlock()
@@ -153,7 +178,6 @@ func Stop() {
 	pushLog("core stopped")
 }
 
-// IsRunning 返回内核是否处于运行状态。
 func IsRunning() bool {
 	startMu.Lock()
 	defer startMu.Unlock()
